@@ -1,0 +1,91 @@
+services:
+  # MySQL Database
+  mysql:
+    image: registry.hub.docker.com/library/mysql:8.0
+    container_name: mechanic-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: mechanicondemand
+      MYSQL_USER: mechanicuser
+      MYSQL_PASSWORD: mechanicpass
+      MYSQL_ROOT_HOST: '%'
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./backend/setup-mysql.sql:/docker-entrypoint-initdb.d/setup-mysql.sql
+    command: --default-authentication-plugin=mysql_native_password
+    networks:
+      - mechanic-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  # Adminer Database Management
+  adminer:
+    image: registry.hub.docker.com/library/adminer:4.8.1
+    container_name: mechanic-adminer
+    restart: unless-stopped
+    ports:
+      - "8082:8080"
+    depends_on:
+      - mysql
+    networks:
+      - mechanic-network
+
+  # Spring Boot Backend
+  backend:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: mechanic-backend
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/mechanicondemand?useSSL=false&serverTimezone=UTC&createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: mechanicuser
+      SPRING_DATASOURCE_PASSWORD: mechanicpass
+      JWT_SECRET: mySecretKeyThatIsLongEnoughForJWT256BitSecurityRequirements123456789
+      JWT_EXPIRATION: 86400000
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - mechanic-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/api/test"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # React Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: mechanic-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - mechanic-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:80"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  mysql_data:
+    driver: local
+
+networks:
+  mechanic-network:
+    driver: bridge

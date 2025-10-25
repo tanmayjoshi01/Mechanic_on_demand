@@ -1,0 +1,31 @@
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://mysql:3306/mechanicondemand?useSSL=false&serverTimezone=UTC&createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD:root123}
+  
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQL8Dialect
+        format_sql: false
+    database-platform: org.hibernate.dialect.MySQL8Dialect
+  
+  security:
+    jwt:
+      secret: ${JWT_SECRET:mySecretKeyThatIsLongEnoughForJWT256BitSecurityRequirements123456789}
+      expiration: ${JWT_EXPIRATION:86400000}
+
+server:
+  port: 8080
+
+logging:
+  level:
+    com.mechanicondemand: INFO
+    org.springframework.security: WARN
+    org.hibernate.SQL: WARN
+
